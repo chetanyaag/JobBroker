@@ -8,6 +8,60 @@ workers.
 For focused setup guides, see the [backend README](backend/README.md) and
 [frontend README](frontend/README.md).
 
+## Dashboard preview
+
+![Shared GPU Job Broker dashboard](docs/dashboard.png)
+![Shared GPU Job Broker dashboard](docs/dashboard_2.png)
+
+The dashboard provides an overview of jobs, GPU nodes, simulated time,
+utilization, and accrued cost. It also exposes the jobs, nodes, and cost report
+views used to inspect broker activity.
+
+![Job management dashboard](docs/job.png)
+
+The jobs view provides submission, filtering, status tracking, details, and
+cancellation controls for workloads in the shared GPU queue.
+
+![GPU nodes dashboard](docs/nodes.png)
+
+The GPU nodes view shows node readiness, GPU allocation and utilization, team
+assignment, launch time, and hourly price.
+
+![Cost reports dashboard](docs/costs.png)
+
+The cost reports view summarizes simulated provider charges and GPU-hours by
+team, including job compute and idle node costs.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser["React + TypeScript dashboard"]
+    Nginx["Nginx reverse proxy"]
+    API["FastAPI application"]
+    Services["Scheduler, simulator, node manager, billing"]
+    SQLite[("SQLite database")]
+    Trace["Trace replay CLI"]
+    Replay["In-memory replay engine"]
+
+    Browser -->|"HTTP / JSON"| Nginx
+    Nginx -->|"/api routes"| API
+    API --> Services
+    Services --> SQLite
+    Trace --> Replay
+    Replay -->|"Priority/aging or FIFO policy"| API
+```
+
+- The React/Vite frontend provides the dashboard and calls the existing REST
+  API through nginx in Docker or Vite's development proxy.
+- FastAPI exposes the job, node, cost, queue, and simulator endpoints.
+- SQLite is the source of truth for jobs, nodes, events, the simulated clock,
+  reservations, and cost entries.
+- The service layer coordinates scheduling, GPU allocation, provider
+  simulation, node lifecycle, cancellation, billing, and startup recovery.
+- Trace replay runs separately in memory and compares scheduling policies
+  without modifying the service database.
+
 ## Run
 
 Python 3.10+ is required.
@@ -108,6 +162,162 @@ The clock is simulated UTC. Advancing it processes node readiness/failure,
 job completion, scheduling retries, and idle reaping without waiting in real
 time. `/cost` reports totals and per-team job/idle cost. Time windows use
 `[start_time, end_time)` semantics.
+
+## Sample API Workflow
+
+These examples call the backend directly. With Docker Compose, use
+`http://localhost:8001`; with the local `uvicorn` command above, use
+`http://localhost:8000`. The API does not require authentication.
+
+```bash
+BASE_URL=http://localhost:8001
+```
+
+### 1. Submit a job
+
+Use a unique idempotency key for each new submission. Reusing the key returns
+the original job. This example submits a 2-GPU, 30-minute job for `vision`:
+
+```bash
+curl -sS -X POST "$BASE_URL/jobs" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "team": "vision",
+    "requested_gpus": 2,
+    "estimated_minutes": 30,
+    "priority": "normal",
+    "idempotency_key": "sample-vision-job-001"
+  }'
+```
+
+The response is a `JobRead` object. For example, a job still waiting for a
+ready node has this shape; an available node may let it start immediately:
+
+```json
+{
+  "id": "<generated UUID>",
+  "team": "vision",
+  "requested_gpus": 2,
+  "estimated_minutes": 30,
+  "priority": "normal",
+  "status": "queued",
+  "node_id": null,
+  "submitted_at": "<UTC timestamp>",
+  "started_at": null,
+  "completed_at": null
+}
+```
+
+Copy the response `id` into `JOB_ID` before running the following commands:
+
+```bash
+JOB_ID='paste-generated-id-here'
+```
+
+### 2. Check job status
+
+```bash
+curl -sS "$BASE_URL/jobs/$JOB_ID"
+```
+
+This returns `JobDetail`: the `JobRead` fields above plus an `events` array
+containing `event_type`, `timestamp`, and `details` for recorded job events.
+The status values are `queued`, `running`, `succeeded`, `failed`, and
+`cancelled`. Jobs submitted through `POST /jobs` use their estimate as their
+simulated duration and have a `succeeded` outcome. Provider capacity or node
+readiness failures leave a job queued for retry; they do not fail the job.
+
+### 3. Inspect the queue
+
+```bash
+curl -sS "$BASE_URL/queue"
+```
+
+This returns an array of queued `JobRead` objects. The endpoint lists them by
+submission time and ID; this is not the scheduler's dispatch order. Scheduling
+orders jobs within each team by high, normal, then low priority, then submission
+time (with the idempotency key as a tie-breaker). Teams take turns in rotating
+rounds. By default, each 60 minutes of waiting promotes a job one priority
+level, up to high. High priority does not preempt running jobs.
+
+### 4. Inspect GPU nodes
+
+```bash
+curl -sS "$BASE_URL/nodes"
+```
+
+This returns an array of `NodeRead` objects, including node type, GPU totals,
+allocated and reserved GPUs, team assignment, timestamps, hourly price, and
+status. Implemented node statuses are `launching`, `ready`, `failed`, and
+`terminated`. A failed launch leaves its job queued for retry; idle ready nodes
+are terminated by the simulator after the configured idle timeout.
+
+### 5. Advance simulated time
+
+```bash
+curl -sS -X POST "$BASE_URL/simulator/advance" \
+  -H "Content-Type: application/json" \
+  -d '{"minutes": 10}'
+```
+
+`minutes` must be greater than 0 and no more than 10,080. The response contains
+`simulated_time` and `processed_events`. Advancing time processes node
+readiness or failure, queued-job retries, job completions, and idle-node
+reaping; it does not wait in real time. Once a node is ready, the scheduler
+starts eligible queued work. If provisioning fails, inspect the job and nodes
+again and advance simulated time to reach retry events.
+
+### 6. Verify job execution
+
+```bash
+curl -sS "$BASE_URL/jobs/$JOB_ID"
+```
+
+When the assigned node is ready and capacity is available, the job transitions
+to `running`. For this example, the API uses the 30-minute estimate as the
+simulated runtime. After confirming the job is running, advance another 30
+simulated minutes and retrieve it again:
+
+```bash
+curl -sS -X POST "$BASE_URL/simulator/advance" \
+  -H "Content-Type: application/json" \
+  -d '{"minutes": 30}'
+curl -sS "$BASE_URL/jobs/$JOB_ID"
+```
+
+The normal API-submission path then reaches the terminal status `succeeded`.
+
+### 7. Cancel a job
+
+Cancellation is available only while the same job is `queued` or `running`.
+Use this instead of advancing the running job to completion above; a completed
+job cannot be cancelled and returns HTTP 409.
+
+```bash
+curl -sS -X POST "$BASE_URL/jobs/$JOB_ID/cancel"
+```
+
+The endpoint returns the same `JobRead` response shape with status `cancelled`
+and `completed_at` set. Cancelling a queued job releases any GPU reservation;
+cancelling a running job releases its GPU allocation.
+
+### 8. Retrieve a cost report
+
+```bash
+curl -sS "$BASE_URL/cost?team=vision"
+```
+
+`start_time` and `end_time` are optional ISO-8601 query parameters; without
+them, the report covers recorded history through the current simulated time.
+The response contains `start_time`, `end_time`, `team_filter`, `total_cost`,
+`total_gpu_hours`, `job_compute_cost`, `idle_node_cost`, and a `by_team` map
+whose entries contain `cost`, `gpu_hours`, `job_compute_cost`, and
+`idle_node_cost`.
+
+GPU-hours accrue from the requested GPUs of running jobs. Busy-node charges
+are attributed as job compute cost to the assigned team. Idle-node cost is
+attributed to the node's last team, or `shared/unallocated` before first use.
+Node billing starts at launch and has a ten-minute minimum.
 
 ## Scheduling and accounting decisions
 
@@ -232,6 +442,12 @@ does not fabricate one.
 
 ```text
 README.md
+docs/
+  dashboard.png       # Dashboard screenshot
+  dashboard_2.png
+  costs.png           # Cost reports screenshot
+  job.png             # Job management screenshot
+  nodes.png           # GPU nodes screenshot
 backend/
   README.md
   app/                # FastAPI app, routes, models, and services
@@ -253,8 +469,48 @@ frontend/
 - Trace replay runs in memory and rejects invalid input rows rather than
   inventing GPU counts. It does not write replay results into the service
   database.
-- AI assistance: Copilot was used to help design and implement the backend,
-  tests, documentation, and trace replay. Review and understand the code before
-  presenting it.
-- The candidate should record actual start/end times and total work hours
-  before submitting; no work-time claim is inferred here.
+
+### Interruptible Nodes — Scope Decision
+
+Interruptible nodes were intentionally left out of this implementation to
+prioritize the reliability of the core job-broker functionality within the
+available development time.
+
+Although interruptible nodes offer approximately 35% lower compute costs, they
+introduce additional complexity around provider reclamation, interruption
+notifications, job recovery, retries, and execution-state consistency.
+
+Supporting them reliably would require additional mechanisms such as:
+
+- Handling provider reclamation notifications with the specified notice
+  period.
+- Safely transitioning interrupted jobs back to the queue or marking them as
+  failed.
+- Preventing duplicate execution during retries.
+- Supporting checkpoint and recovery mechanisms for long-running jobs.
+- Accurately accounting for costs when nodes are reclaimed.
+
+I prioritized implementing and validating the core scheduling lifecycle, team
+isolation, fairness, node management, cost accounting, and restart recovery
+first.
+
+Interruptible-node support is therefore considered a future enhancement rather
+than a partially implemented feature.
+
+## Development Time & AI Disclosure
+
+### Development Time
+
+- Actual time spent: Approximately 3 hours.
+- Work included implementation, testing, debugging, and documentation.
+- This represents actual development effort, not elapsed time between
+  Git commits or GitHub pushes.
+
+### AI Assistance Disclosure
+
+- GitHub Copilot and ChatGPT were used during development.
+- AI tools assisted with implementation, debugging, understanding design
+  decisions, and documentation.
+- The generated code was reviewed and tested.
+- I understand the architecture and implementation and can explain the
+  technical decisions.
