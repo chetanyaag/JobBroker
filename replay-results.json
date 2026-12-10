@@ -1,0 +1,224 @@
+{
+  "comparison": {
+    "priority_vs_fifo": {
+      "priority": {
+        "policy": "round_robin_priority_aging",
+        "total_jobs": 492,
+        "rejected_invalid_rows": 2,
+        "simulated_end_time": "2025-03-09T19:44:00Z",
+        "total_cost": 3223.736714798749,
+        "total_gpu_hours": 2103.699999999997,
+        "job_compute_cost": 3002.0919330199977,
+        "idle_node_cost": 221.6447817787498,
+        "cost_by_team": {
+          "shared/unallocated": {
+            "cost": 83.1887201876387,
+            "gpu_hours": 0.0,
+            "job_compute_cost": 0.0,
+            "idle_node_cost": 83.1887201876387
+          },
+          "vision": {
+            "cost": 588.2105255515263,
+            "gpu_hours": 385.666666666665,
+            "job_compute_cost": 555.7379619924974,
+            "idle_node_cost": 32.472563559027776
+          },
+          "speech": {
+            "cost": 1125.857665223889,
+            "gpu_hours": 985.5999999999997,
+            "job_compute_cost": 1073.525,
+            "idle_node_cost": 52.33266522388887
+          },
+          "platform": {
+            "cost": 607.6802025130563,
+            "gpu_hours": 194.4499999999998,
+            "job_compute_cost": 602.4773047304172,
+            "idle_node_cost": 5.20289778263889
+          },
+          "forecast": {
+            "cost": 285.9057887266667,
+            "gpu_hours": 167.5833333333336,
+            "job_compute_cost": 273.4384781745834,
+            "idle_node_cost": 12.467310552083333
+          },
+          "nlp": {
+            "cost": 532.8938125959717,
+            "gpu_hours": 370.39999999999924,
+            "job_compute_cost": 496.91318812249995,
+            "idle_node_cost": 35.980624473472226
+          }
+        },
+        "wait_by_team": {
+          "forecast": {
+            "jobs": 64,
+            "p50_wait_minutes": 0.0,
+            "p95_wait_minutes": 12.424437666666668,
+            "average_wait_minutes": 4.186961685677083,
+            "outcomes": {
+              "succeeded": 56,
+              "failed": 3,
+              "cancelled": 5
+            }
+          },
+          "nlp": {
+            "jobs": 83,
+            "p50_wait_minutes": 5.682513083333333,
+            "p95_wait_minutes": 26.947153316666668,
+            "average_wait_minutes": 6.986710019879519,
+            "outcomes": {
+              "succeeded": 69,
+              "failed": 10,
+              "cancelled": 4
+            }
+          },
+          "platform": {
+            "jobs": 25,
+            "p50_wait_minutes": 0.0,
+            "p95_wait_minutes": 7.862667083333333,
+            "average_wait_minutes": 1.7191457220000002,
+            "outcomes": {
+              "succeeded": 22,
+              "failed": 3
+            }
+          },
+          "speech": {
+            "jobs": 56,
+            "p50_wait_minutes": 5.7967496,
+            "p95_wait_minutes": 29.0,
+            "average_wait_minutes": 9.191323891666666,
+            "outcomes": {
+              "succeeded": 50,
+              "cancelled": 2,
+              "failed": 4
+            }
+          },
+          "vision": {
+            "jobs": 264,
+            "p50_wait_minutes": 44.0,
+            "p95_wait_minutes": 149.36334796666668,
+            "average_wait_minutes": 56.00726480132575,
+            "outcomes": {
+              "succeeded": 246,
+              "cancelled": 7,
+              "failed": 11
+            }
+          }
+        }
+      },
+      "fifo": {
+        "policy": "round_robin_fifo",
+        "total_jobs": 492,
+        "rejected_invalid_rows": 2,
+        "simulated_end_time": "2025-03-09T19:44:00Z",
+        "total_cost": 3305.2271944180493,
+        "total_gpu_hours": 2103.6999999999975,
+        "job_compute_cost": 3078.7896093090217,
+        "idle_node_cost": 226.43758510902757,
+        "cost_by_team": {
+          "shared/unallocated": {
+            "cost": 84.81739534249982,
+            "gpu_hours": 0.0,
+            "job_compute_cost": 0.0,
+            "idle_node_cost": 84.81739534249982
+          },
+          "vision": {
+            "cost": 640.7995361847163,
+            "gpu_hours": 385.6666666666648,
+            "job_compute_cost": 605.417536072356,
+            "idle_node_cost": 35.38200011236112
+          },
+          "speech": {
+            "cost": 1120.1641173148603,
+            "gpu_hours": 985.5999999999997,
+            "job_compute_cost": 1068.5249999999987,
+            "idle_node_cost": 51.639117314861096
+          },
+          "platform": {
+            "cost": 608.0914274477791,
+            "gpu_hours": 194.44999999999985,
+            "job_compute_cost": 602.6964623816676,
+            "idle_node_cost": 5.394965066111112
+          },
+          "forecast": {
+            "cost": 305.75672875194425,
+            "gpu_hours": 167.58333333333357,
+            "job_compute_cost": 293.8829911449999,
+            "idle_node_cost": 11.873737606944442
+          },
+          "nlp": {
+            "cost": 545.5979893762495,
+            "gpu_hours": 370.3999999999997,
+            "job_compute_cost": 508.26761970999934,
+            "idle_node_cost": 37.330369666249986
+          }
+        },
+        "wait_by_team": {
+          "forecast": {
+            "jobs": 64,
+            "p50_wait_minutes": 0.0,
+            "p95_wait_minutes": 20.12729985,
+            "average_wait_minutes": 3.64626435703125,
+            "outcomes": {
+              "succeeded": 56,
+              "failed": 3,
+              "cancelled": 5
+            }
+          },
+          "nlp": {
+            "jobs": 83,
+            "p50_wait_minutes": 5.478161616666667,
+            "p95_wait_minutes": 17.854113433333335,
+            "average_wait_minutes": 6.597525656224899,
+            "outcomes": {
+              "succeeded": 69,
+              "failed": 10,
+              "cancelled": 4
+            }
+          },
+          "platform": {
+            "jobs": 25,
+            "p50_wait_minutes": 0.0,
+            "p95_wait_minutes": 6.9178937,
+            "average_wait_minutes": 1.3731832446666667,
+            "outcomes": {
+              "succeeded": 22,
+              "failed": 3
+            }
+          },
+          "speech": {
+            "jobs": 56,
+            "p50_wait_minutes": 6.07339485,
+            "p95_wait_minutes": 32.03836918333334,
+            "average_wait_minutes": 9.496137928273809,
+            "outcomes": {
+              "succeeded": 50,
+              "cancelled": 2,
+              "failed": 4
+            }
+          },
+          "vision": {
+            "jobs": 264,
+            "p50_wait_minutes": 46.0,
+            "p95_wait_minutes": 149.45,
+            "average_wait_minutes": 56.32449019040404,
+            "outcomes": {
+              "succeeded": 246,
+              "cancelled": 7,
+              "failed": 11
+            }
+          }
+        }
+      },
+      "fifo_minus_priority": {
+        "total_cost": 81.49047961930046,
+        "p95_wait_minutes_by_team": {
+          "forecast": 7.702862183333332,
+          "nlp": -9.093039883333333,
+          "platform": -0.9447733833333336,
+          "speech": 3.0383691833333373,
+          "vision": 0.08665203333330851
+        }
+      }
+    }
+  }
+}
